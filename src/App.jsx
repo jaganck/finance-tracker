@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useAuth } from './AuthContext.jsx'
 import { configMissing } from './firebase'
 import MonthSwitcher from './components/MonthSwitcher'
@@ -6,8 +6,10 @@ import TransactionForm from './components/TransactionForm'
 import Toast from './components/Toast'
 import HomePage from './pages/HomePage'
 import TransactionsPage from './pages/TransactionsPage'
-import BudgetsPage from './pages/BudgetsPage'
-import { budgetRows, safeToSpend, warnings } from './lib/budget'
+import SettingsPage from './pages/SettingsPage'
+import InsightsPage from './pages/InsightsPage'
+import { safeToSpend } from './lib/budget'
+import { byCategory } from './lib/insights'
 import { useSettings } from './lib/settings'
 import { fmtCents, monthOf, todayIso } from './lib/format'
 import {
@@ -15,7 +17,7 @@ import {
   updateTransaction, useMonthTransactions,
 } from './lib/transactions'
 
-const TABS = [['home', 'Home'], ['list', 'Transactions'], ['budgets', 'Budgets']]
+const TABS = [['home', 'Home'], ['list', 'Transactions'], ['insights', 'Insights'], ['settings', 'Settings']]
 
 export default function App() {
   const { user, loading, error, signIn, signOut } = useAuth()
@@ -58,9 +60,10 @@ function Tracker({ user, signOut, authError }) {
   const { items, loading, error } = useMonthTransactions(user.uid, month)
   const { settings } = useSettings(user.uid)
   const sums = totals(items)
-  const categoryNames = settings.categories.map((c) => c.name)
-  const rows = budgetRows(settings.categories, items)
-  const alerts = warnings(rows)
+  const categoryNames = useMemo(() => settings.categories.map((c) => c.name), [settings.categories])
+  const cats = useMemo(() => byCategory(items, categoryNames), [items, categoryNames])
+  const [presetCat, setPresetCat] = useState('')
+  const showCategory = useCallback((name) => { setPresetCat(name); setTab('list') }, [])
   const safe = safeToSpend(sums, settings.basePay)
   const notify = useCallback((text) => setToast({ text }), [])
   const clearToast = useCallback(() => setToast(null), [])
@@ -98,7 +101,7 @@ function Tracker({ user, signOut, authError }) {
           <strong>Finance Tracker</strong>
           <nav className="tabs-top">
             {TABS.map(([k, label]) => (
-              <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
+              <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setPresetCat(''); setTab(k) }}>{label}</button>
             ))}
           </nav>
           <div className="who">
@@ -114,20 +117,22 @@ function Tracker({ user, signOut, authError }) {
         {(error || authError) && <p className="error">{error || authError}</p>}
         {tab === 'home' && (
           <HomePage
-            items={items} sums={sums} safe={safe} rows={rows} alerts={alerts}
+            items={items} sums={sums} safe={safe} cats={cats}
             isCurrent={month === current} loading={loading}
-            onEdit={(tx) => setForm({ tx })} onSeeAll={() => setTab('list')} onSetBudgets={() => setTab('budgets')}
+            onEdit={(tx) => setForm({ tx })} onSeeAll={() => { setPresetCat(''); setTab('list') }}
+            onPick={showCategory} onInsights={() => setTab('insights')}
           />
         )}
-        {tab === 'list' && <TransactionsPage items={items} categories={categoryNames} loading={loading} onEdit={(tx) => setForm({ tx })} />}
-        {tab === 'budgets' && <BudgetsPage uid={user.uid} settings={settings} notify={notify} />}
+        {tab === 'list' && <TransactionsPage key={presetCat} presetCat={presetCat} items={items} categories={categoryNames} loading={loading} onEdit={(tx) => setForm({ tx })} />}
+        {tab === 'insights' && <InsightsPage uid={user.uid} month={month} current={current} names={categoryNames} onPick={showCategory} />}
+        {tab === 'settings' && <SettingsPage uid={user.uid} settings={settings} notify={notify} />}
       </main>
 
       <button className="fab" aria-label="Add transaction" onClick={() => setForm({})}>+</button>
 
       <nav className="tabs-bottom">
         {TABS.map(([k, label]) => (
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setPresetCat(''); setTab(k) }}>{label}</button>
         ))}
       </nav>
 

@@ -56,3 +56,26 @@ export function totals(items) {
   for (const t of items) t.type === 'in' ? (income += t.amountCents) : (spent += t.amountCents)
   return { income, spent, left: income - spent }
 }
+
+// Live list for a range of months, e.g. the last 6 for charts (FT-23, FT-24).
+export function useRangeTransactions(uid, firstMonth, lastMonth) {
+  const [state, setState] = useState({ items: [], loading: true })
+
+  useEffect(() => {
+    if (!uid) return
+    setState((s) => ({ ...s, loading: true }))
+    const q = query(
+      col(uid),
+      where('date', '>=', `${firstMonth}-01`),
+      where('date', '<=', `${lastMonth}-31`),
+      orderBy('date', 'desc')
+    )
+    return onSnapshot(
+      q,
+      (snap) => setState({ items: snap.docs.map((d) => ({ id: d.id, ...d.data() })), loading: false }),
+      () => setState({ items: [], loading: false })
+    )
+  }, [uid, firstMonth, lastMonth])
+
+  return state
+}
