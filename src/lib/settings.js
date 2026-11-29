@@ -4,9 +4,9 @@ import { db } from '../firebase'
 import { DEFAULT_CATEGORIES, FALLBACK_CATEGORY } from './categories'
 
 // Settings live at users/{uid}/settings/main
-// { categories: [{ name, budgetCents }], basePay: { amountCents, frequency: 'weekly' | 'fortnightly', enabled } }
+// { categories: [{ name }], basePay: { amountCents, frequency: 'weekly' | 'fortnightly', enabled } }
 export const DEFAULT_SETTINGS = {
-  categories: DEFAULT_CATEGORIES.map((name) => ({ name, budgetCents: 0 })),
+  categories: DEFAULT_CATEGORIES.map((name) => ({ name })),
   basePay: { amountCents: 0, frequency: 'fortnightly', enabled: false },
 }
 
@@ -52,7 +52,7 @@ export async function renameCategory(uid, categories, oldName, newName) {
 
 export async function removeCategory(uid, categories, name) {
   let list = categories.filter((c) => c.name !== name)
-  if (!list.some((c) => c.name === FALLBACK_CATEGORY)) list = [...list, { name: FALLBACK_CATEGORY, budgetCents: 0 }]
+  if (!list.some((c) => c.name === FALLBACK_CATEGORY)) list = [...list, { name: FALLBACK_CATEGORY }]
   const moved = await moveTransactions(uid, name, FALLBACK_CATEGORY)
   await saveSettings(uid, { categories: list })
   return moved
