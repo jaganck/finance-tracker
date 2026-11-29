@@ -46,10 +46,11 @@ export function parseCommBank(text) {
     let amount, desc
     if (isAmount(c[2] || '') && !isAmount(c[1])) { desc = c[1]; amount = c[2] } // date, desc, amount, balance
     else if (isAmount(c[1])) { amount = c[1]; desc = c[2] } // date, amount, desc, balance
+    const balance = c[3] && isAmount(c[3]) ? toCents(c[3]) : null
     if (!date || amount == null || !desc) { bad++; continue }
     const cents = toCents(amount)
     if (!cents) continue
-    rows.push({ date, raw: desc, cents })
+    rows.push({ date, raw: desc, cents, balance })
   }
   // Same date, amount and description can appear twice on one day (two coffees).
   // Number them so re-importing the same file skips exactly the same lines.
@@ -59,7 +60,19 @@ export function parseCommBank(text) {
     seen[base] = (seen[base] || 0) + 1
     r.importKey = `${base}|${seen[base]}`
   }
-  return { rows, bad }
+  return { rows, bad, latest: latestBalance(rows) }
+}
+
+// Balance after the newest transaction in the file (FT-36).
+// CommBank lists newest first; if a file is oldest first, the last line of the newest day wins.
+function latestBalance(rows) {
+  const withBal = rows.filter((r) => r.balance != null)
+  if (!withBal.length) return null
+  const newestFirst = withBal[0].date >= withBal[withBal.length - 1].date
+  const maxDate = withBal.reduce((m, r) => (r.date > m ? r.date : m), withBal[0].date)
+  const sameDay = withBal.filter((r) => r.date === maxDate)
+  const row = newestFirst ? sameDay[0] : sameDay[sameDay.length - 1]
+  return { date: row.date, cents: row.balance }
 }
 
 // Tidy description for display, e.g. "Transfer to Shweta Kumar · Palak Paneer".

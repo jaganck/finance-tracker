@@ -1,3 +1,4 @@
+import BalanceCard from '../components/BalanceCard'
 import CategoryChart from '../components/CategoryChart'
 import GoalsCard from '../components/GoalsCard'
 import SafeToSpend from '../components/SafeToSpend'
@@ -5,9 +6,10 @@ import Summary from '../components/Summary'
 import TransactionList from '../components/TransactionList'
 import UpcomingBills from '../components/UpcomingBills'
 
-export default function HomePage({ uid, items, sums, safe, cats, upcoming, goals, isCurrent, loading, notify, onEdit, onSeeAll, onPick, onInsights, onManageBills }) {
+export default function HomePage({ uid, balance, balanceAfter, onUpdateBalance, items, sums, safe, cats, upcoming, goals, isCurrent, loading, notify, onEdit, onSeeAll, onPick, onInsights, onManageBills }) {
   return (
     <>
+      <BalanceCard balance={balance} after={balanceAfter} onUpdate={onUpdateBalance} />
       <SafeToSpend safe={safe} isCurrent={isCurrent} />
       <Summary {...sums} />
       {isCurrent && <UpcomingBills upcoming={upcoming} onManage={onManageBills} />}

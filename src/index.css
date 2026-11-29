@@ -249,3 +249,13 @@ form.catrow { grid-template-columns: minmax(0, 1fr) auto auto; }
 }
 .goal-foot .link { white-space: nowrap; }
 .small-seg.wide { grid-template-columns: repeat(3, minmax(0, 1fr)); } .small-seg.wide button { font-size: 13px; padding: 0 4px; }
+
+/* Bank balance (FT-36) */
+.balance { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; margin-bottom: 12px; }
+.balance > div span { display: block; font-size: 13px; color: var(--muted); }
+.balance > div b { display: block; font-size: clamp(24px, 6vw, 30px); line-height: 1.15; white-space: nowrap; }
+.balance > div small { display: block; font-size: 12px; color: var(--muted); }
+.balance .est b { color: var(--muted); font-size: clamp(20px, 5vw, 24px); }
+.balance > .link { margin-left: auto; }
+.balance.empty-bal { align-items: center; justify-content: space-between; }
+.balance.empty-bal span { color: var(--muted); font-size: 14px; }
