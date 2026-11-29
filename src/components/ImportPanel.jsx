@@ -52,10 +52,12 @@ export default function ImportPanel({ uid, categories, rules, balance, notify })
   async function doImport() {
     setBusy('Importing…')
     try {
-      const n = await importRows(uid, rows)
+      const n = counts.include ? await importRows(uid, rows) : 0
       if (Object.keys(learned).length) await saveRules(uid, learned)
       const updated = await saveBalanceIfNewer(uid, balance, latest)
-      notify(`Imported ${n} transaction${n === 1 ? '' : 's'}${updated ? `, balance now ${fmtCents(latest.cents)}` : ''}`)
+      notify(n
+        ? `Imported ${n} transaction${n === 1 ? '' : 's'}${updated ? `, balance now ${fmtCents(latest.cents)}` : ''}`
+        : updated ? `Bank balance saved: ${fmtCents(latest.cents)}` : 'Nothing new to import, and your saved balance is already newer')
       setRows(null)
     } catch {
       setErr('Import stopped part way. Run it again: lines already imported will be skipped.')
@@ -135,7 +137,9 @@ export default function ImportPanel({ uid, categories, rules, balance, notify })
           {visible.length > 400 && <p className="muted small">Showing the first 400 of {visible.length}. All {visible.length} will be imported.</p>}
           {!visible.length && <p className="empty">Nothing here.</p>}
           <div className="row-btns sticky-actions">
-            <button className="primary inline" disabled={!!busy || !counts.include} onClick={doImport}>{busy || `Import ${counts.include}`}</button>
+            <button className="primary inline" disabled={!!busy || (!counts.include && !latest)} onClick={doImport}>
+              {busy || (counts.include ? `Import ${counts.include}` : 'Save balance')}
+            </button>
             <button className="link" onClick={() => setRows(null)} disabled={!!busy}>Cancel</button>
           </div>
         </>
