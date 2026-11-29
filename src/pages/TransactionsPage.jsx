@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import TransactionList from '../components/TransactionList'
-import { INCOME_CATEGORY, SPEND_CATEGORIES } from '../lib/categories'
+import { INCOME_CATEGORY } from '../lib/categories'
 import { fmtCents } from '../lib/format'
 
 // Full list with search and filters (FT-14).
-export default function TransactionsPage({ items, loading, onEdit }) {
+export default function TransactionsPage({ items, categories, loading, onEdit }) {
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('')
   const [type, setType] = useState('')
@@ -27,7 +27,7 @@ export default function TransactionsPage({ items, loading, onEdit }) {
         <input type="search" placeholder="Search" aria-label="Search transactions" value={q} onChange={(e) => setQ(e.target.value)} />
         <select aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)}>
           <option value="">All categories</option>
-          {[...SPEND_CATEGORIES, INCOME_CATEGORY].map((c) => <option key={c}>{c}</option>)}
+          {[...categories, INCOME_CATEGORY].map((c) => <option key={c}>{c}</option>)}
         </select>
         <select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
           <option value="">Spent and earned</option>

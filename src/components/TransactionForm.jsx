@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { INCOME_CATEGORY, SPEND_CATEGORIES, guessCategory } from '../lib/categories'
+import { INCOME_CATEGORY, guessCategory } from '../lib/categories'
 import { parseAmount, todayIso } from '../lib/format'
 
 // Add or edit a transaction (FT-13, FT-15). Slides up from the bottom on phones.
-export default function TransactionForm({ initial, defaultDate, onSave, onDelete, onClose }) {
+export default function TransactionForm({ initial, categories, defaultDate, onSave, onDelete, onClose }) {
   const editing = Boolean(initial)
   const [type, setType] = useState(initial?.type || 'out')
   const [amount, setAmount] = useState(initial ? (initial.amountCents / 100).toFixed(2) : '')
   const [note, setNote] = useState(initial?.note || '')
-  const [category, setCategory] = useState(initial?.category && initial.type === 'out' ? initial.category : SPEND_CATEGORIES[0])
+  const [category, setCategory] = useState(initial?.category && initial.type === 'out' ? initial.category : categories[0])
   const [date, setDate] = useState(initial?.date || defaultDate || todayIso())
   const [picked, setPicked] = useState(editing) // stop guessing once you pick a category yourself
   const [error, setError] = useState('')
@@ -25,7 +25,7 @@ export default function TransactionForm({ initial, defaultDate, onSave, onDelete
   function changeNote(v) {
     setNote(v)
     if (!picked && type === 'out') {
-      const g = guessCategory(v)
+      const g = guessCategory(v, categories)
       if (g) setCategory(g)
     }
   }
@@ -79,7 +79,7 @@ export default function TransactionForm({ initial, defaultDate, onSave, onDelete
           {type === 'out' ? (
             <label>Category
               <select value={category} onChange={(e) => { setCategory(e.target.value); setPicked(true) }}>
-                {SPEND_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+                {(categories.includes(category) ? categories : [...categories, category]).map((c) => <option key={c}>{c}</option>)}
               </select>
             </label>
           ) : (
