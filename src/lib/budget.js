@@ -4,9 +4,9 @@ export function plannedMonthly(basePay) {
   return Math.round((basePay.amountCents * per) / 12)
 }
 
-// Safe to spend (FT-20, FT-21). Bills still due get taken off once recurring bills exist (Phase 5).
-export function safeToSpend({ income, spent }, basePay, billsDue = 0) {
+// Safe to spend (FT-20, FT-21): income minus spent, minus bills still due this month and money put into goals.
+export function safeToSpend({ income, spent, saved = 0 }, basePay, billsDue = 0) {
   const planned = basePay.enabled && basePay.amountCents > 0 ? plannedMonthly(basePay) : null
   const base = planned ?? income
-  return { amount: base - spent - billsDue, planned, gap: planned != null ? income - planned : 0 }
+  return { amount: base - spent - billsDue - saved, planned, gap: planned != null ? income - planned : 0, billsDue, saved }
 }

@@ -1,13 +1,16 @@
 import CategoryChart from '../components/CategoryChart'
+import GoalsCard from '../components/GoalsCard'
 import SafeToSpend from '../components/SafeToSpend'
 import Summary from '../components/Summary'
 import TransactionList from '../components/TransactionList'
+import UpcomingBills from '../components/UpcomingBills'
 
-export default function HomePage({ items, sums, safe, cats, isCurrent, loading, onEdit, onSeeAll, onPick, onInsights }) {
+export default function HomePage({ uid, items, sums, safe, cats, upcoming, goals, isCurrent, loading, notify, onEdit, onSeeAll, onPick, onInsights, onManageBills }) {
   return (
     <>
       <SafeToSpend safe={safe} isCurrent={isCurrent} />
       <Summary {...sums} />
+      {isCurrent && <UpcomingBills upcoming={upcoming} onManage={onManageBills} />}
       <div className="card">
         <div className="card-head">
           <h2>Where it went</h2>
@@ -15,6 +18,7 @@ export default function HomePage({ items, sums, safe, cats, isCurrent, loading, 
         </div>
         <CategoryChart data={cats} onPick={onPick} limit={5} />
       </div>
+      <GoalsCard uid={uid} goals={goals} notify={notify} />
       <div className="card">
         <div className="card-head">
           <h2>Latest</h2>

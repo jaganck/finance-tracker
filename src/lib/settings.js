@@ -23,6 +23,7 @@ export function useSettings(uid) {
       setSettings({
         categories: d?.categories?.length ? d.categories : DEFAULT_SETTINGS.categories,
         basePay: { ...DEFAULT_SETTINGS.basePay, ...(d?.basePay || {}) },
+        v2: d ? Boolean(d.v2) : true, // brand new users already get the full list
       })
       setLoaded(true)
     }, () => setLoaded(true))

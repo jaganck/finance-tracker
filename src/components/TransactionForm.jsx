@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { INCOME_CATEGORY, guessCategory } from '../lib/categories'
+import { INCOME_CATEGORIES, INCOME_CATEGORY, guessCategory } from '../lib/categories'
+import { dayLabel, fmtCents } from '../lib/format'
 import { parseAmount, todayIso } from '../lib/format'
 
 // Add or edit a transaction (FT-13, FT-15). Slides up from the bottom on phones.
@@ -9,6 +10,7 @@ export default function TransactionForm({ initial, categories, defaultDate, onSa
   const [amount, setAmount] = useState(initial ? (initial.amountCents / 100).toFixed(2) : '')
   const [note, setNote] = useState(initial?.note || '')
   const [category, setCategory] = useState(initial?.category && initial.type === 'out' ? initial.category : categories[0])
+  const [incomeCat, setIncomeCat] = useState(initial?.type === 'in' && INCOME_CATEGORIES.includes(initial.category) ? initial.category : INCOME_CATEGORY)
   const [date, setDate] = useState(initial?.date || defaultDate || todayIso())
   const [picked, setPicked] = useState(editing) // stop guessing once you pick a category yourself
   const [error, setError] = useState('')
@@ -41,7 +43,7 @@ export default function TransactionForm({ initial, categories, defaultDate, onSa
       await onSave({
         type,
         amountCents: cents,
-        category: type === 'in' ? INCOME_CATEGORY : category,
+        category: type === 'in' ? incomeCat : category,
         note: note.trim(),
         date,
       })
@@ -49,6 +51,22 @@ export default function TransactionForm({ initial, categories, defaultDate, onSa
       setError('Could not save. Check your connection and try again.')
       setSaving(false)
     }
+  }
+
+  if (initial?.type === 'save') {
+    return (
+      <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+        <div className="sheet" role="dialog" aria-label="Goal saving">
+          <div className="sheet-head">
+            <h2>Saved to {initial.category}</h2>
+            <button type="button" className="icon dark" aria-label="Close" onClick={onClose}>×</button>
+          </div>
+          <p><b>{fmtCents(initial.amountCents)}</b> on {dayLabel(initial.date)}.</p>
+          <p className="muted small">Deleting this takes the money back out of the goal.</p>
+          <button type="button" className="danger" onClick={onDelete}>Delete</button>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -83,13 +101,18 @@ export default function TransactionForm({ initial, categories, defaultDate, onSa
               </select>
             </label>
           ) : (
-            <label>Category<input value={INCOME_CATEGORY} disabled /></label>
+            <label>Category
+              <select value={incomeCat} onChange={(e) => setIncomeCat(e.target.value)}>
+                {INCOME_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </label>
           )}
           <label>Date
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
           </label>
         </div>
 
+        {type === 'in' && incomeCat === 'Paid back' && <p className="muted small">Paid back money comes off your total spent instead of counting as income.</p>}
         {error && <p className="error">{error}</p>}
 
         <button className="primary" disabled={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Add'}</button>

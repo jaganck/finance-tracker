@@ -4,6 +4,7 @@ import {
   serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore'
 import { db } from '../firebase'
+import { PAID_BACK } from './categories'
 
 // Data lives at users/{uid}/transactions/{id}
 // { type: 'out' | 'in', amountCents, category, note, date: 'YYYY-MM-DD', createdAt, updatedAt }
@@ -51,10 +52,16 @@ export function restoreTransaction(uid, t) {
   return setDoc(doc(col(uid), id), data)
 }
 
+// Income excludes "Paid back"; paid back money comes off spent instead. Goal savings are separate.
 export function totals(items) {
-  let income = 0, spent = 0
-  for (const t of items) t.type === 'in' ? (income += t.amountCents) : (spent += t.amountCents)
-  return { income, spent, left: income - spent }
+  let income = 0, out = 0, paidBack = 0, saved = 0
+  for (const t of items) {
+    if (t.type === 'save') saved += t.amountCents
+    else if (t.type === 'in') t.category === PAID_BACK ? (paidBack += t.amountCents) : (income += t.amountCents)
+    else out += t.amountCents
+  }
+  const spent = out - paidBack
+  return { income, spent, left: income - spent, paidBack, saved }
 }
 
 // Live list for a range of months, e.g. the last 6 for charts (FT-23, FT-24).

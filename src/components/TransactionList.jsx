@@ -15,6 +15,7 @@ export default function TransactionList({ items, onEdit, emptyText }) {
     <div className="txlist">
       {days.map((d) => {
         const net = d.items.reduce((s, t) => s + (t.type === 'in' ? t.amountCents : -t.amountCents), 0)
+        const sign = (t) => (t.type === 'in' ? '+' : t.type === 'save' ? '→ ' : '−')
         return (
           <section key={d.date}>
             <h3><span>{dayLabel(d.date)}</span><span className="muted">{net < 0 ? '−' : '+'}{fmtCents(Math.abs(net))}</span></h3>
@@ -24,10 +25,10 @@ export default function TransactionList({ items, onEdit, emptyText }) {
                   <button className="row" onClick={() => onEdit(t)}>
                     <span className="main">
                       <span className="note">{t.note || t.category}</span>
-                      <span className="chip">{t.category}</span>
+                      <span className="chip">{t.type === 'save' ? 'Savings goal' : t.category}{t.billId ? ' · bill' : ''}</span>
                     </span>
-                    <span className={'amt' + (t.type === 'in' ? ' in' : '')}>
-                      {t.type === 'in' ? '+' : '−'}{fmtCents(t.amountCents)}
+                    <span className={'amt' + (t.type === 'in' ? ' in' : t.type === 'save' ? ' save' : '')}>
+                      {sign(t)}{fmtCents(t.amountCents)}
                     </span>
                   </button>
                 </li>
