@@ -111,3 +111,50 @@ code { background: #8881; padding: 1px 5px; border-radius: 4px; }
 }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+
+/* Phase 3: budgets */
+.safe { background: var(--band); color: #fff; border-radius: 16px; padding: 16px 18px; margin-bottom: 12px; }
+.safe span { display: block; font-size: 14px; color: #c6d0ea; }
+.safe b { display: block; font-size: clamp(34px, 9vw, 48px); line-height: 1.1; white-space: nowrap; }
+.safe small { display: block; font-size: 13px; color: #c6d0ea; margin-top: 4px; }
+.safe.bad b { color: #ff6b9e; }
+.warnings { margin-bottom: 12px; display: grid; gap: 6px; }
+.warnings p { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+.warnings .near { background: #f5a6231f; border: 1px solid #f5a62366; }
+.warnings .full, .warnings .over { background: #e0115f1a; border: 1px solid #e0115f66; }
+.barrow { margin-bottom: 12px; }
+.bl { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 15px; }
+.bl i { font-style: normal; color: var(--muted); font-weight: 400; }
+.num { white-space: nowrap; }
+.track { height: 10px; background: var(--soft); border-radius: 5px; overflow: hidden; margin: 5px 0 2px; }
+.track b { display: block; height: 100%; background: var(--band); border-radius: 5px; transition: width .4s; }
+@media (prefers-color-scheme: dark) { .track b { background: #8fa8ff; } }
+.near .track b { background: #f5a623; }
+.over .track b { background: var(--accent); }
+.bs { font-size: 13px; color: var(--muted); }
+.over .bs { color: var(--accent); font-weight: 600; }
+.catrow { display: grid; grid-template-columns: minmax(0, 1fr) 130px auto auto; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.catrow form, form.catrow { margin: 0; }
+form.catrow { grid-template-columns: minmax(0, 1fr) auto auto; }
+.catrow.confirm { grid-template-columns: minmax(0, 1fr) auto auto; font-size: 14px; }
+.catrow .full { grid-column: 1 / -1; margin: 0; }
+.catname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.money { display: flex; align-items: center; gap: 4px; }
+.money span { color: var(--muted); font-weight: 600; }
+.money input { text-align: right; }
+.link-space { width: 70px; }
+.total { display: flex; justify-content: space-between; padding: 12px 0; font-size: 15px; }
+.addcat { display: flex; gap: 8px; }
+.inline { width: auto; margin: 0; }
+.danger.inline { background: var(--accent); color: #fff; }
+.field { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 10px; }
+.field .money, .field select { margin-top: 4px; }
+.toggle { display: flex; align-items: center; gap: 10px; font-weight: 600; margin: 4px 0 8px; cursor: pointer; }
+.toggle input { width: 22px; height: 22px; min-height: 0; accent-color: var(--accent); }
+@media (max-width: 640px) {
+  .tabs-bottom { grid-template-columns: 1fr 1fr 1fr; }
+  .tabs-bottom button { padding: 0 6px; font-size: 14px; }
+  .catrow { grid-template-columns: minmax(0, 1fr) 110px; }
+  .catrow .link { justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) { .track b { transition: none; } }

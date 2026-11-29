@@ -6,13 +6,16 @@ import TransactionForm from './components/TransactionForm'
 import Toast from './components/Toast'
 import HomePage from './pages/HomePage'
 import TransactionsPage from './pages/TransactionsPage'
+import BudgetsPage from './pages/BudgetsPage'
+import { budgetRows, safeToSpend, warnings } from './lib/budget'
+import { useSettings } from './lib/settings'
 import { fmtCents, monthOf, todayIso } from './lib/format'
 import {
   addTransaction, deleteTransaction, restoreTransaction, totals,
   updateTransaction, useMonthTransactions,
 } from './lib/transactions'
 
-const TABS = [['home', 'Home'], ['list', 'Transactions']]
+const TABS = [['home', 'Home'], ['list', 'Transactions'], ['budgets', 'Budgets']]
 
 export default function App() {
   const { user, loading, error, signIn, signOut } = useAuth()
@@ -53,7 +56,13 @@ function Tracker({ user, signOut, authError }) {
   const [form, setForm] = useState(null) // null | { tx?: existing transaction }
   const [toast, setToast] = useState(null)
   const { items, loading, error } = useMonthTransactions(user.uid, month)
+  const { settings } = useSettings(user.uid)
   const sums = totals(items)
+  const categoryNames = settings.categories.map((c) => c.name)
+  const rows = budgetRows(settings.categories, items)
+  const alerts = warnings(rows)
+  const safe = safeToSpend(sums, settings.basePay)
+  const notify = useCallback((text) => setToast({ text }), [])
   const clearToast = useCallback(() => setToast(null), [])
   const closeForm = useCallback(() => setForm(null), [])
 
@@ -103,9 +112,15 @@ function Tracker({ user, signOut, authError }) {
 
       <main className="page">
         {(error || authError) && <p className="error">{error || authError}</p>}
-        {tab === 'home'
-          ? <HomePage items={items} sums={sums} loading={loading} onEdit={(tx) => setForm({ tx })} onSeeAll={() => setTab('list')} />
-          : <TransactionsPage items={items} loading={loading} onEdit={(tx) => setForm({ tx })} />}
+        {tab === 'home' && (
+          <HomePage
+            items={items} sums={sums} safe={safe} rows={rows} alerts={alerts}
+            isCurrent={month === current} loading={loading}
+            onEdit={(tx) => setForm({ tx })} onSeeAll={() => setTab('list')} onSetBudgets={() => setTab('budgets')}
+          />
+        )}
+        {tab === 'list' && <TransactionsPage items={items} categories={categoryNames} loading={loading} onEdit={(tx) => setForm({ tx })} />}
+        {tab === 'budgets' && <BudgetsPage uid={user.uid} settings={settings} notify={notify} />}
       </main>
 
       <button className="fab" aria-label="Add transaction" onClick={() => setForm({})}>+</button>
@@ -119,6 +134,7 @@ function Tracker({ user, signOut, authError }) {
       {form && (
         <TransactionForm
           initial={form.tx}
+          categories={categoryNames}
           defaultDate={month === current ? todayIso() : `${month}-01`}
           onSave={save}
           onDelete={remove}
