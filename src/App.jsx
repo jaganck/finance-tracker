@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from './AuthContext.jsx'
 import { configMissing } from './firebase'
 import MonthSwitcher from './components/MonthSwitcher'
@@ -10,7 +10,11 @@ import SettingsPage from './pages/SettingsPage'
 import InsightsPage from './pages/InsightsPage'
 import { safeToSpend } from './lib/budget'
 import { byCategory } from './lib/insights'
-import { useSettings } from './lib/settings'
+import { saveSettings, useSettings } from './lib/settings'
+import { runDueBills, upcomingThisMonth, useBills } from './lib/bills'
+import { takeFromGoal, useGoals } from './lib/goals'
+import { saveRules, useRules } from './lib/importer'
+import { ADDED_IN_V2 } from './lib/categories'
 import { fmtCents, monthOf, todayIso } from './lib/format'
 import {
   addTransaction, deleteTransaction, restoreTransaction, totals,
@@ -58,14 +62,42 @@ function Tracker({ user, signOut, authError }) {
   const [form, setForm] = useState(null) // null | { tx?: existing transaction }
   const [toast, setToast] = useState(null)
   const { items, loading, error } = useMonthTransactions(user.uid, month)
-  const { settings } = useSettings(user.uid)
+  const { settings, loaded: settingsLoaded } = useSettings(user.uid)
+  const { bills, loaded: billsLoaded } = useBills(user.uid)
+  const goals = useGoals(user.uid)
+  const rules = useRules(user.uid)
   const sums = totals(items)
   const categoryNames = useMemo(() => settings.categories.map((c) => c.name), [settings.categories])
   const cats = useMemo(() => byCategory(items, categoryNames), [items, categoryNames])
   const [presetCat, setPresetCat] = useState('')
   const showCategory = useCallback((name) => { setPresetCat(name); setTab('list') }, [])
-  const safe = safeToSpend(sums, settings.basePay)
+  const upcoming = useMemo(() => upcomingThisMonth(bills), [bills])
+  const isCurrent = month === current
+  const safe = safeToSpend(sums, settings.basePay, isCurrent ? upcoming.total : 0)
   const notify = useCallback((text) => setToast({ text }), [])
+
+  // Add Shopping, Health and Gym once for people who set up categories before they existed.
+  useEffect(() => {
+    if (!settingsLoaded || settings.v2) return
+    const have = settings.categories.map((c) => c.name)
+    const extra = ADDED_IN_V2.filter((n) => !have.includes(n)).map((name) => ({ name }))
+    const list = [...settings.categories]
+    const other = list.findIndex((c) => c.name === 'Other')
+    list.splice(other >= 0 ? other : list.length, 0, ...extra)
+    saveSettings(user.uid, { categories: list, v2: true }).catch(() => {})
+  }, [settingsLoaded, settings, user.uid])
+
+  // Add any bills that have come due, once bills have loaded (FT-26).
+  const billsRunning = useRef(false)
+  useEffect(() => {
+    if (!billsLoaded || billsRunning.current) return
+    if (!bills.some((b) => !b.paused && b.nextDue <= todayIso())) return
+    billsRunning.current = true
+    runDueBills(user.uid, bills)
+      .then((added) => { if (added.length) notify(`Added ${added.length} bill${added.length === 1 ? '' : 's'}: ${[...new Set(added)].join(', ')}`) })
+      .catch(() => notify('Could not add due bills. They will be added next time.'))
+      .finally(() => { billsRunning.current = false })
+  }, [billsLoaded, bills, user.uid, notify])
   const clearToast = useCallback(() => setToast(null), [])
   const closeForm = useCallback(() => setForm(null), [])
 
@@ -73,6 +105,10 @@ function Tracker({ user, signOut, authError }) {
     if (form?.tx) {
       await updateTransaction(user.uid, form.tx.id, data)
       setToast({ text: 'Transaction updated' })
+      // Changing an imported line's category is remembered for that merchant (FT-30).
+      if (form.tx.merchantKey && data.category !== form.tx.category) {
+        saveRules(user.uid, { [form.tx.merchantKey]: data.category }).catch(() => {})
+      }
     } else {
       await addTransaction(user.uid, data)
       setToast({ text: `Added ${fmtCents(data.amountCents)} ${data.type === 'in' ? 'income' : 'to ' + data.category}` })
@@ -86,6 +122,11 @@ function Tracker({ user, signOut, authError }) {
     setForm(null)
     try {
       await deleteTransaction(user.uid, tx.id)
+      if (tx.type === 'save' && tx.goalId) {
+        await takeFromGoal(user.uid, tx.goalId, tx.amountCents)
+        setToast({ text: `Took ${fmtCents(tx.amountCents)} back out of ${tx.category}` })
+        return
+      }
       setToast({ text: `Deleted ${tx.note || tx.category}`, undo: () => restoreTransaction(user.uid, tx) })
     } catch {
       setToast({ text: 'Could not delete. Check your connection.' })
@@ -117,15 +158,17 @@ function Tracker({ user, signOut, authError }) {
         {(error || authError) && <p className="error">{error || authError}</p>}
         {tab === 'home' && (
           <HomePage
-            items={items} sums={sums} safe={safe} cats={cats}
-            isCurrent={month === current} loading={loading}
+            uid={user.uid} items={items} sums={sums} safe={safe} cats={cats}
+            upcoming={upcoming} goals={goals} notify={notify}
+            isCurrent={isCurrent} loading={loading}
+            onManageBills={() => setTab('settings')}
             onEdit={(tx) => setForm({ tx })} onSeeAll={() => { setPresetCat(''); setTab('list') }}
             onPick={showCategory} onInsights={() => setTab('insights')}
           />
         )}
         {tab === 'list' && <TransactionsPage key={presetCat} presetCat={presetCat} items={items} categories={categoryNames} loading={loading} onEdit={(tx) => setForm({ tx })} />}
         {tab === 'insights' && <InsightsPage uid={user.uid} month={month} current={current} names={categoryNames} onPick={showCategory} />}
-        {tab === 'settings' && <SettingsPage uid={user.uid} settings={settings} notify={notify} />}
+        {tab === 'settings' && <SettingsPage uid={user.uid} settings={settings} bills={bills} rules={rules} notify={notify} />}
       </main>
 
       <button className="fab" aria-label="Add transaction" onClick={() => setForm({})}>+</button>

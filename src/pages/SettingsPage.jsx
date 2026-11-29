@@ -3,9 +3,12 @@ import { FALLBACK_CATEGORY, INCOME_CATEGORY } from '../lib/categories'
 import { fmtCents, parseAmount } from '../lib/format'
 import { plannedMonthly } from '../lib/budget'
 import { removeCategory, renameCategory, saveSettings } from '../lib/settings'
+import { deleteRule, exportCsv } from '../lib/importer'
+import BillsSection from '../components/BillsSection'
+import ImportPanel from '../components/ImportPanel'
 
 // Manage categories (FT-17) and plan from lowest pay (FT-21).
-export default function SettingsPage({ uid, settings, notify }) {
+export default function SettingsPage({ uid, settings, bills, rules, notify }) {
   const { categories, basePay } = settings
   const [newName, setNewName] = useState('')
   const [err, setErr] = useState('')
@@ -44,7 +47,11 @@ export default function SettingsPage({ uid, settings, notify }) {
         {err && <p className="error">{err}</p>}
       </div>
 
+      <ImportPanel uid={uid} categories={categories.map((c) => c.name)} rules={rules} notify={notify} />
+      <BillsSection uid={uid} bills={bills} categories={categories.map((c) => c.name)} notify={notify} />
       <BasePayCard uid={uid} basePay={basePay} notify={notify} />
+      <RulesCard uid={uid} rules={rules} notify={notify} />
+      <ExportCard uid={uid} notify={notify} />
     </>
   )
 }
@@ -143,6 +150,49 @@ function BasePayCard({ uid, basePay, notify }) {
         <span>Use this for safe to spend</span>
       </label>
       {basePay.amountCents > 0 && <p className="muted small">That's about <b>{fmtCents(monthly)}</b> a month.</p>}
+    </div>
+  )
+}
+
+// Merchants the app has learned a category for (FT-30).
+function RulesCard({ uid, rules, notify }) {
+  const [open, setOpen] = useState(false)
+  const list = Object.entries(rules).sort((a, b) => a[0].localeCompare(b[0]))
+  if (!list.length) return null
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h2>Remembered categories</h2>
+        <button className="link" onClick={() => setOpen(!open)}>{open ? 'Hide' : `Show ${list.length}`}</button>
+      </div>
+      <p className="muted small">When you change a category during import or when editing, the app remembers it for that merchant.</p>
+      {open && (
+        <ul className="simple">
+          {list.map(([key, cat]) => (
+            <li key={key}>
+              <span><b className="cap">{key}</b> <span className="muted">→ {cat}</span></span>
+              <button className="link" onClick={async () => { await deleteRule(uid, key); notify('Forgot that one') }}>Forget</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+// Download everything as CSV (FT-32).
+function ExportCard({ uid, notify }) {
+  const [busy, setBusy] = useState(false)
+  async function go() {
+    setBusy(true)
+    try { const n = await exportCsv(uid); notify(`Downloaded ${n} transactions`) } catch { notify('Could not export. Try again.') }
+    setBusy(false)
+  }
+  return (
+    <div className="card">
+      <h2>Export</h2>
+      <p className="muted small">Download all your transactions as a CSV file. It opens in Excel or Google Sheets, so it works as your own backup.</p>
+      <button className="primary inline" onClick={go} disabled={busy}>{busy ? 'Preparing…' : 'Download CSV'}</button>
     </div>
   )
 }

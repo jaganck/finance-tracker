@@ -1,4 +1,5 @@
 import { shiftMonth } from './format'
+import { PAID_BACK } from './categories'
 
 export const PALETTE = ['#2b4ab3', '#e0115f', '#f5a623', '#0d9488', '#8b5cf6', '#0ea5e9', '#65a30d', '#64748b', '#c2410c', '#be185d', '#0f766e', '#a16207']
 
@@ -34,7 +35,9 @@ export function byMonth(items, first, last) {
   for (const t of items) {
     const i = idx[t.date.slice(0, 7)]
     if (i === undefined) continue
-    t.type === 'in' ? (months[i].income += t.amountCents) : (months[i].spent += t.amountCents)
+    if (t.type === 'save') continue
+    if (t.type === 'in') t.category === PAID_BACK ? (months[i].spent -= t.amountCents) : (months[i].income += t.amountCents)
+    else months[i].spent += t.amountCents
   }
   return months.map((m) => ({ ...m, saved: m.income - m.spent }))
 }
