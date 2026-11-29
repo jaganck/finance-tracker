@@ -18,7 +18,7 @@ import { ADDED_IN_V2 } from './lib/categories'
 import { fmtCents, monthOf, todayIso } from './lib/format'
 import {
   addTransaction, deleteTransaction, restoreTransaction, totals,
-  updateTransaction, useMonthTransactions,
+  updateTransaction, useMonthTransactions, useTransactionsAfter,
 } from './lib/transactions'
 
 const TABS = [['home', 'Home'], ['list', 'Transactions'], ['insights', 'Insights'], ['settings', 'Settings']]
@@ -66,6 +66,7 @@ function Tracker({ user, signOut, authError }) {
   const { bills, loaded: billsLoaded } = useBills(user.uid)
   const goals = useGoals(user.uid)
   const rules = useRules(user.uid)
+  const balanceAfter = useTransactionsAfter(user.uid, settings.balance?.date)
   const sums = totals(items)
   const categoryNames = useMemo(() => settings.categories.map((c) => c.name), [settings.categories])
   const cats = useMemo(() => byCategory(items, categoryNames), [items, categoryNames])
@@ -158,7 +159,9 @@ function Tracker({ user, signOut, authError }) {
         {(error || authError) && <p className="error">{error || authError}</p>}
         {tab === 'home' && (
           <HomePage
-            uid={user.uid} items={items} sums={sums} safe={safe} cats={cats}
+            uid={user.uid} balance={settings.balance} balanceAfter={balanceAfter}
+            onUpdateBalance={() => { setPresetCat(''); setTab('settings') }}
+            items={items} sums={sums} safe={safe} cats={cats}
             upcoming={upcoming} goals={goals} notify={notify}
             isCurrent={isCurrent} loading={loading}
             onManageBills={() => setTab('settings')}

@@ -86,3 +86,17 @@ export function useRangeTransactions(uid, firstMonth, lastMonth) {
 
   return state
 }
+
+// Everything logged after a date, for the estimated bank balance (FT-36).
+export function useTransactionsAfter(uid, date) {
+  const [items, setItems] = useState([])
+  useEffect(() => {
+    if (!uid || !date) { setItems([]); return }
+    return onSnapshot(
+      query(col(uid), where('date', '>', date), orderBy('date', 'asc')),
+      (snap) => setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => setItems([])
+    )
+  }, [uid, date])
+  return items
+}

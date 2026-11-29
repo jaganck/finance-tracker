@@ -24,6 +24,7 @@ export function useSettings(uid) {
         categories: d?.categories?.length ? d.categories : DEFAULT_SETTINGS.categories,
         basePay: { ...DEFAULT_SETTINGS.basePay, ...(d?.basePay || {}) },
         v2: d ? Boolean(d.v2) : true, // brand new users already get the full list
+        balance: d?.balance || null, // { cents, date } from the last import or set by hand (FT-36)
       })
       setLoaded(true)
     }, () => setLoaded(true))
@@ -57,4 +58,12 @@ export async function removeCategory(uid, categories, name) {
   const moved = await moveTransactions(uid, name, FALLBACK_CATEGORY)
   await saveSettings(uid, { categories: list })
   return moved
+}
+
+// Keeps the newest balance: an older file never overwrites a newer one.
+export async function saveBalanceIfNewer(uid, current, latest) {
+  if (!latest) return false
+  if (current && current.date > latest.date) return false
+  await saveSettings(uid, { balance: { cents: latest.cents, date: latest.date } })
+  return true
 }

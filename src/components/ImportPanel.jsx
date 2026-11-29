@@ -3,6 +3,7 @@ import { INCOME_CATEGORIES } from '../lib/categories'
 import { parseCommBank } from '../lib/commbank'
 import { dayLabel, fmtCents } from '../lib/format'
 import { buildPreview, importRows, saveRules } from '../lib/importer'
+import { saveBalanceIfNewer } from '../lib/settings'
 
 const STATUS = {
   imported: 'Already imported',
@@ -11,13 +12,14 @@ const STATUS = {
 }
 
 // Import a CommBank CSV: choose file, check the preview, import (FT-28 to FT-31).
-export default function ImportPanel({ uid, categories, rules, notify }) {
+export default function ImportPanel({ uid, categories, rules, balance, notify }) {
   const [rows, setRows] = useState(null)
   const [fileName, setFileName] = useState('')
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
   const [show, setShow] = useState('new') // new | other | skipped | all
   const [learned, setLearned] = useState({})
+  const [latest, setLatest] = useState(null)
 
   async function choose(e) {
     const file = e.target.files?.[0]
@@ -25,7 +27,8 @@ export default function ImportPanel({ uid, categories, rules, notify }) {
     if (!file) return
     setErr(''); setBusy('Reading file…'); setFileName(file.name)
     try {
-      const { rows: parsed, bad } = parseCommBank(await file.text())
+      const { rows: parsed, bad, latest: bal } = parseCommBank(await file.text())
+      setLatest(bal)
       if (!parsed.length) throw new Error('No transactions found. Make sure it is the CSV export from NetBank.')
       setRows(await buildPreview(uid, parsed, categories, rules))
       setShow('new')
@@ -51,7 +54,8 @@ export default function ImportPanel({ uid, categories, rules, notify }) {
     try {
       const n = await importRows(uid, rows)
       if (Object.keys(learned).length) await saveRules(uid, learned)
-      notify(`Imported ${n} transaction${n === 1 ? '' : 's'}`)
+      const updated = await saveBalanceIfNewer(uid, balance, latest)
+      notify(`Imported ${n} transaction${n === 1 ? '' : 's'}${updated ? `, balance now ${fmtCents(latest.cents)}` : ''}`)
       setRows(null)
     } catch {
       setErr('Import stopped part way. Run it again: lines already imported will be skipped.')
@@ -105,6 +109,7 @@ export default function ImportPanel({ uid, categories, rules, notify }) {
             <b>{fileName}</b>: {rows.length} lines from {dayLabel(dates[0])} to {dayLabel(dates[dates.length - 1])}.
             {' '}Importing <b>{counts.include}</b> ({fmtCents(counts.inCents)} in, {fmtCents(counts.outCents)} out)
             {counts.skipped > 0 && <>, skipping {counts.skipped}</>}.
+            {latest && <> Bank balance on {dayLabel(latest.date)}: <b>{fmtCents(latest.cents)}</b>.</>}
           </p>
           <div className="seg small-seg wide" role="tablist">
             {[['new', `To import (${counts.include})`], ['other', `Other (${counts.other})`], ['skipped', `Skipped (${counts.skipped})`]].map(([k, l]) => (

@@ -3,6 +3,7 @@ import { FALLBACK_CATEGORY, INCOME_CATEGORY } from '../lib/categories'
 import { fmtCents, parseAmount } from '../lib/format'
 import { plannedMonthly } from '../lib/budget'
 import { removeCategory, renameCategory, saveSettings } from '../lib/settings'
+import { dayLabel, todayIso } from '../lib/format'
 import { deleteRule, exportCsv } from '../lib/importer'
 import BillsSection from '../components/BillsSection'
 import ImportPanel from '../components/ImportPanel'
@@ -47,7 +48,8 @@ export default function SettingsPage({ uid, settings, bills, rules, notify }) {
         {err && <p className="error">{err}</p>}
       </div>
 
-      <ImportPanel uid={uid} categories={categories.map((c) => c.name)} rules={rules} notify={notify} />
+      <ImportPanel uid={uid} categories={categories.map((c) => c.name)} rules={rules} balance={settings.balance} notify={notify} />
+      <BalanceSetCard uid={uid} balance={settings.balance} notify={notify} />
       <BillsSection uid={uid} bills={bills} categories={categories.map((c) => c.name)} notify={notify} />
       <BasePayCard uid={uid} basePay={basePay} notify={notify} />
       <RulesCard uid={uid} rules={rules} notify={notify} />
@@ -193,6 +195,50 @@ function ExportCard({ uid, notify }) {
       <h2>Export</h2>
       <p className="muted small">Download all your transactions as a CSV file. It opens in Excel or Google Sheets, so it works as your own backup.</p>
       <button className="primary inline" onClick={go} disabled={busy}>{busy ? 'Preparing…' : 'Download CSV'}</button>
+    </div>
+  )
+}
+
+// Set the bank balance by hand, e.g. without importing (FT-36).
+function BalanceSetCard({ uid, balance, notify }) {
+  const [open, setOpen] = useState(false)
+  const [amount, setAmount] = useState('')
+  const [date, setDate] = useState(todayIso())
+  const [err, setErr] = useState('')
+
+  async function save(e) {
+    e.preventDefault()
+    const neg = amount.trim().startsWith('-')
+    const cents = parseAmount(amount.replace('-', ''))
+    if (!(cents >= 0)) return setErr('Enter your balance like 302.29')
+    await saveSettings(uid, { balance: { cents: neg ? -cents : cents, date } })
+    notify('Bank balance updated')
+    setOpen(false); setErr('')
+  }
+
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h2>Bank balance</h2>
+        {!open && <button className="link" onClick={() => setOpen(true)}>Set by hand</button>}
+      </div>
+      <p className="muted small">
+        {balance ? <>Currently <b>{fmtCents(balance.cents)}</b> as of {dayLabel(balance.date)}. </> : 'Not set yet. '}
+        Importing a CommBank file updates this automatically.
+      </p>
+      {open && (
+        <form className="subform" onSubmit={save}>
+          <div className="two">
+            <label className="field">Balance<div className="money"><span>$</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="302.29" autoFocus /></div></label>
+            <label className="field">As of<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          </div>
+          {err && <p className="error">{err}</p>}
+          <div className="row-btns">
+            <button className="primary inline">Save</button>
+            <button type="button" className="link" onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
     </div>
   )
 }
