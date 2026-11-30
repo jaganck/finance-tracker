@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { dayLabel, fmtCents, parseAmount, todayIso } from '../lib/format'
 import { addBill, deleteBill, updateBill } from '../lib/bills'
+import { quick } from '../lib/transactions'
 
 const FREQ = { weekly: 'Weekly', fortnightly: 'Fortnightly', monthly: 'Monthly' }
 
@@ -51,20 +52,20 @@ function BillForm({ uid, bill, categories, onDone, notify }) {
     if (!nextDue) return setErr('Pick the next due date')
     const data = { name: name.trim(), amountCents: cents, category, frequency, nextDue }
     try {
-      bill ? await updateBill(uid, bill.id, data) : await addBill(uid, data)
+      await quick(bill ? updateBill(uid, bill.id, data) : addBill(uid, data), () => notify('Could not save the bill. Try again.'))
       notify(bill ? 'Bill updated' : `Bill added: ${data.name}`)
       onDone()
     } catch { setErr('Could not save. Try again.') }
   }
 
   async function togglePause() {
-    await updateBill(uid, bill.id, { paused: !bill.paused })
+    await quick(updateBill(uid, bill.id, { paused: !bill.paused }))
     notify(bill.paused ? `${bill.name} turned back on` : `${bill.name} paused`)
     onDone()
   }
 
   async function remove() {
-    await deleteBill(uid, bill.id)
+    await quick(deleteBill(uid, bill.id))
     notify(`Deleted ${bill.name}. Past payments stay in your transactions.`)
     onDone()
   }

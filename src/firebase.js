@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore'
 
 // Values come from .env.local (on your laptop) or GitHub secrets (when deployed).
 const config = {
@@ -16,5 +16,9 @@ export const configMissing = !config.apiKey || !config.projectId
 
 export const app = configMissing ? null : initializeApp(config)
 export const auth = app ? getAuth(app) : null
-export const db = app ? getFirestore(app) : null
+// Keeps a copy of your data on the device, so the app opens and saves with no signal
+// and syncs when you're back online (FT-33).
+export const db = app
+  ? initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })
+  : null
 export const googleProvider = new GoogleAuthProvider()

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence } from 'motion/react'
 import { useAuth } from './AuthContext.jsx'
 import { configMissing } from './firebase'
 import MonthSwitcher from './components/MonthSwitcher'
@@ -18,7 +19,7 @@ import { ADDED_IN_V2 } from './lib/categories'
 import { fmtCents, monthOf, todayIso } from './lib/format'
 import {
   addTransaction, deleteTransaction, restoreTransaction, totals,
-  updateTransaction, useMonthTransactions, useTransactionsAfter,
+  updateTransaction, useMonthTransactions, useTransactionsAfter, quick,
 } from './lib/transactions'
 
 const TABS = [['home', 'Home'], ['list', 'Transactions'], ['insights', 'Insights'], ['settings', 'Settings']]
@@ -76,6 +77,7 @@ function Tracker({ user, signOut, authError }) {
   const isCurrent = month === current
   const safe = safeToSpend(sums, settings.basePay, isCurrent ? upcoming.total : 0)
   const notify = useCallback((text) => setToast({ text }), [])
+  const online = useOnline()
 
   // Add Shopping, Health and Gym once for people who set up categories before they existed.
   useEffect(() => {
@@ -103,15 +105,16 @@ function Tracker({ user, signOut, authError }) {
   const closeForm = useCallback(() => setForm(null), [])
 
   async function save(data) {
+    const failed = () => notify('Could not save that change. Try again.')
     if (form?.tx) {
-      await updateTransaction(user.uid, form.tx.id, data)
+      await quick(updateTransaction(user.uid, form.tx.id, data), failed)
       setToast({ text: 'Transaction updated' })
       // Changing an imported line's category is remembered for that merchant (FT-30).
       if (form.tx.merchantKey && data.category !== form.tx.category) {
         saveRules(user.uid, { [form.tx.merchantKey]: data.category }).catch(() => {})
       }
     } else {
-      await addTransaction(user.uid, data)
+      await quick(addTransaction(user.uid, data), failed)
       setToast({ text: `Added ${fmtCents(data.amountCents)} ${data.type === 'in' ? 'income' : 'to ' + data.category}` })
     }
     if (monthOf(data.date) !== month) setMonth(monthOf(data.date))
@@ -122,9 +125,9 @@ function Tracker({ user, signOut, authError }) {
     const tx = form.tx
     setForm(null)
     try {
-      await deleteTransaction(user.uid, tx.id)
+      await quick(deleteTransaction(user.uid, tx.id), () => notify('Could not delete. Try again.'))
       if (tx.type === 'save' && tx.goalId) {
-        await takeFromGoal(user.uid, tx.goalId, tx.amountCents)
+        await quick(takeFromGoal(user.uid, tx.goalId, tx.amountCents))
         setToast({ text: `Took ${fmtCents(tx.amountCents)} back out of ${tx.category}` })
         return
       }
@@ -155,6 +158,8 @@ function Tracker({ user, signOut, authError }) {
         <MonthSwitcher month={month} onChange={setMonth} current={current} />
       </header>
 
+      {!online && <div className="offline" role="status">You're offline. Changes are saved on this device and will sync when you're back online.</div>}
+
       <main className="page">
         {(error || authError) && <p className="error">{error || authError}</p>}
         {tab === 'home' && (
@@ -182,17 +187,31 @@ function Tracker({ user, signOut, authError }) {
         ))}
       </nav>
 
-      {form && (
-        <TransactionForm
-          initial={form.tx}
-          categories={categoryNames}
-          defaultDate={month === current ? todayIso() : `${month}-01`}
-          onSave={save}
-          onDelete={remove}
-          onClose={closeForm}
-        />
-      )}
+      <AnimatePresence>
+        {form && (
+          <TransactionForm
+            key="form"
+            initial={form.tx}
+            categories={categoryNames}
+            defaultDate={month === current ? todayIso() : `${month}-01`}
+            onSave={save}
+            onDelete={remove}
+            onClose={closeForm}
+          />
+        )}
+      </AnimatePresence>
       <Toast toast={toast} onDone={clearToast} />
     </>
   )
+}
+
+function useOnline() {
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off) }
+  }, [])
+  return online
 }

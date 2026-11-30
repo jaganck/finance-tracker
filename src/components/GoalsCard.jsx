@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { fmtCents, parseAmount } from '../lib/format'
 import { addGoal, addToGoal, deleteGoal, perWeek, updateGoal } from '../lib/goals'
+import { quick } from '../lib/transactions'
 
 const monthYear = (iso) => new Date(iso + 'T00:00').toLocaleDateString('en-AU', { month: 'short', year: 'numeric' })
 
@@ -36,7 +37,7 @@ function GoalRow({ uid, goal, onEdit, notify }) {
     if (!(cents > 0)) return notify('Enter an amount like 50')
     setBusy(true)
     try {
-      await addToGoal(uid, goal, cents)
+      await quick(addToGoal(uid, goal, cents), () => notify('Could not save that. Try again.'))
       notify(`Added ${fmtCents(cents)} to ${goal.name}`)
       setAmount(''); setAdding(false)
     } catch { notify('Could not save. Try again.') }
@@ -83,14 +84,14 @@ function GoalForm({ uid, goal, onDone, notify }) {
     if (!(cents > 0)) return setErr('Enter a target like 1500')
     const data = { name: name.trim(), targetCents: cents, targetDate: date || null }
     try {
-      goal ? await updateGoal(uid, goal.id, data) : await addGoal(uid, data)
+      await quick(goal ? updateGoal(uid, goal.id, data) : addGoal(uid, data), () => notify('Could not save the goal. Try again.'))
       notify(goal ? 'Goal updated' : `Goal added: ${data.name}`)
       onDone()
     } catch { setErr('Could not save. Try again.') }
   }
 
   async function remove() {
-    await deleteGoal(uid, goal.id)
+    await quick(deleteGoal(uid, goal.id))
     notify(`Deleted goal ${goal.name}`)
     onDone()
   }
