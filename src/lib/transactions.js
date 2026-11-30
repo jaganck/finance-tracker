@@ -100,3 +100,10 @@ export function useTransactionsAfter(uid, date) {
   }, [uid, date])
   return items
 }
+
+// Offline, Firestore saves to the device straight away but only confirms once it reaches
+// the server. Don't make people wait for that: carry on after a moment, and report a real failure.
+export function quick(promise, onFail) {
+  promise.catch((e) => onFail?.(e))
+  return Promise.race([promise.catch(() => {}), new Promise((r) => setTimeout(r, 700))])
+}
