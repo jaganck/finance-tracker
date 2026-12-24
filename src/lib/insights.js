@@ -1,7 +1,8 @@
 import { shiftMonth } from './format'
 import { PAID_BACK } from './categories'
 
-export const PALETTE = ['#2b4ab3', '#e0115f', '#f5a623', '#0d9488', '#8b5cf6', '#0ea5e9', '#65a30d', '#64748b', '#c2410c', '#be185d', '#0f766e', '#a16207']
+// First colour follows the theme (ink on Paper, lime on Night); the rest read well on both (FT-37).
+export const PALETTE = ['var(--c1)', '#7AA7FF', '#E8A33D', '#3FB68B', '#C07BE0', '#F2766B', '#5BC0DE', '#A3A86A', '#B08968', '#8E9AAF', '#E27396', '#6C8EAD']
 
 // Stable colour per category, based on its place in the user's list.
 export function colourFor(name, names) {

@@ -1,10 +1,14 @@
 import { useMemo, useState } from 'react'
 import TransactionList from '../components/TransactionList'
+import Icon from '../components/Icon'
+import { Empty, Skeleton } from '../components/States'
 import { INCOME_CATEGORIES } from '../lib/categories'
 import { fmtCents } from '../lib/format'
 
-// Full list with search and filters (FT-14).
-export default function TransactionsPage({ items, categories, presetCat = '', loading, onEdit }) {
+const TYPES = [['', 'All'], ['out', 'Spent'], ['in', 'Earned'], ['save', 'Saved']]
+
+// Activity: the month's list with search and filters (FT-14), in design C (FT-37).
+export default function TransactionsPage({ items, categories, presetCat = '', loading, onEdit, onAdd }) {
   const [q, setQ] = useState('')
   const [cat, setCat] = useState(presetCat)
   const [type, setType] = useState('')
@@ -19,32 +23,36 @@ export default function TransactionsPage({ items, categories, presetCat = '', lo
   }, [items, q, cat, type])
 
   const filtered = q || cat || type
-  const total = shown.reduce((s, t) => s + (t.type === 'in' ? t.amountCents : -t.amountCents), 0)
+  const total = shown.reduce((s, t) => s + (t.type === 'save' ? 0 : t.type === 'in' ? t.amountCents : -t.amountCents), 0)
+  const clear = () => { setQ(''); setCat(''); setType('') }
 
   return (
-    <div className="card">
-      <div className="filters">
-        <input type="search" placeholder="Search" aria-label="Search transactions" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)}>
-          <option value="">All categories</option>
+    <div className="stack">
+      <h1 className="pagetitle">Activity</h1>
+      <label className="search">
+        <Icon name="search" size={18} />
+        <input type="search" placeholder="Search notes and categories" aria-label="Search transactions" value={q} onChange={(e) => setQ(e.target.value)} />
+      </label>
+      <div className="filterbar">
+        <div className="chips" role="group" aria-label="Type">
+          {TYPES.map(([k, label]) => <button key={k} className="chip" aria-pressed={type === k} onClick={() => setType(k)}>{label}</button>)}
+        </div>
+        <select aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)} className="input">
+          <option value="">Any category</option>
           {[...new Set([...categories, ...INCOME_CATEGORIES, ...(cat ? [cat] : [])])].map((c) => <option key={c}>{c}</option>)}
-        </select>
-        <select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="">Spent and earned</option>
-          <option value="out">Spent</option>
-          <option value="in">Earned</option>
-          <option value="save">Saved to goals</option>
         </select>
       </div>
       {filtered && (
-        <p className="muted small">
-          {shown.length} match{shown.length === 1 ? '' : 'es'} · {total < 0 ? '−' : '+'}{fmtCents(Math.abs(total))}
-          {' '}<button className="link" onClick={() => { setQ(''); setCat(''); setType('') }}>Clear</button>
-        </p>
+        <div className="resultline">
+          <span>{shown.length} match{shown.length === 1 ? '' : 'es'} · <span className="num">{total < 0 ? '−' : '+'}{fmtCents(Math.abs(total))}</span></span>
+          <button className="link" onClick={clear}>Clear</button>
+        </div>
       )}
-      {loading
-        ? <p className="empty">Loading…</p>
-        : <TransactionList items={shown} onEdit={onEdit} emptyText={filtered ? 'No matches.' : 'No transactions this month.'} />}
+      {loading ? <Skeleton lines={5} />
+        : shown.length ? <TransactionList items={shown} onEdit={onEdit} />
+        : <div className="card">{filtered
+            ? <Empty icon="search" title="No matches" text="Try another word or clear the filters." action="Clear filters" onAction={clear} />
+            : <Empty icon="list" title="Nothing this month" text="Add what you spend or earn, or import a bank file in Settings." action="Add one" onAction={onAdd} />}</div>}
     </div>
   )
 }

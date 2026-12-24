@@ -1,78 +1,11 @@
 import { FALLBACK_CATEGORY, FAMILY_CATEGORY, INCOME_CATEGORY, PAID_BACK, guessCategory } from './categories'
 
-// Reads a CommBank NetBank CSV export (FT-28).
-// Works with "Transaction Date, Description, Amount, Balance" (with or without a header)
-// and the older "Date, Amount, Description, Balance" layout.
+import { parseStatement } from './bankImport'
 
-function splitCsvLine(line) {
-  const out = []
-  let cur = '', q = false
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]
-    if (q) {
-      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++ }
-      else if (ch === '"') q = false
-      else cur += ch
-    } else if (ch === '"') q = true
-    else if (ch === ',') { out.push(cur); cur = '' }
-    else cur += ch
-  }
-  out.push(cur)
-  return out.map((s) => s.trim())
-}
-
-const isAmount = (s) => /^[+-]?\$?[\d,]*\.?\d+$/.test(s.replace(/\s/g, ''))
-const toCents = (s) => Math.round(parseFloat(s.replace(/[$,\s]/g, '')) * 100)
-
-function toIso(d) {
-  let m = d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/)
-  if (m) {
-    const y = m[3].length === 2 ? '20' + m[3] : m[3]
-    return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
-  }
-  m = d.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-  return m ? d : null
-}
-
+// Kept for older code paths: CommBank files go through the multi-bank reader now (FT-38).
 export function parseCommBank(text) {
-  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim())
-  const rows = []
-  let bad = 0
-  for (const line of lines) {
-    const c = splitCsvLine(line)
-    if (c.length < 3) { bad++; continue }
-    if (/date/i.test(c[0]) && !toIso(c[0])) continue // header
-    const date = toIso(c[0])
-    let amount, desc
-    if (isAmount(c[2] || '') && !isAmount(c[1])) { desc = c[1]; amount = c[2] } // date, desc, amount, balance
-    else if (isAmount(c[1])) { amount = c[1]; desc = c[2] } // date, amount, desc, balance
-    const balance = c[3] && isAmount(c[3]) ? toCents(c[3]) : null
-    if (!date || amount == null || !desc) { bad++; continue }
-    const cents = toCents(amount)
-    if (!cents) continue
-    rows.push({ date, raw: desc, cents, balance })
-  }
-  // Same date, amount and description can appear twice on one day (two coffees).
-  // Number them so re-importing the same file skips exactly the same lines.
-  const seen = {}
-  for (const r of rows) {
-    const base = `${r.date}|${r.cents}|${r.raw}`
-    seen[base] = (seen[base] || 0) + 1
-    r.importKey = `${base}|${seen[base]}`
-  }
-  return { rows, bad, latest: latestBalance(rows) }
-}
-
-// Balance after the newest transaction in the file (FT-36).
-// CommBank lists newest first; if a file is oldest first, the last line of the newest day wins.
-function latestBalance(rows) {
-  const withBal = rows.filter((r) => r.balance != null)
-  if (!withBal.length) return null
-  const newestFirst = withBal[0].date >= withBal[withBal.length - 1].date
-  const maxDate = withBal.reduce((m, r) => (r.date > m ? r.date : m), withBal[0].date)
-  const sameDay = withBal.filter((r) => r.date === maxDate)
-  const row = newestFirst ? sameDay[0] : sameDay[sameDay.length - 1]
-  return { date: row.date, cents: row.balance }
+  const r = parseStatement(text, 'commbank.csv')
+  return { rows: r.rows || [], bad: r.bad || 0, latest: r.latest || null }
 }
 
 // Tidy description for display, e.g. "Transfer to Shweta Kumar · Palak Paneer".
@@ -91,10 +24,21 @@ export function cleanDescription(raw) {
   s = s.replace(/ Card xx\d{4}.*$/i, '')
   s = s.replace(/ \(via [A-Za-z]+\)/i, '')
   s = s.replace(/ (?:Vi|Ql|Ns|AU) Aus\b/gi, '').replace(/ AU Aus\b/gi, '').replace(/ Aus$/i, '')
+  // Other banks (FT-38): drop card and payment type prefixes, value dates and card numbers.
+  s = s.replace(/^(?:eftpos|visa|mastercard|debit card|card)(?: debit)? (?:purchase|payment)?\s*(?:card \d{4}\s*)?-?\s*/i, '')
+  s = s.replace(/^withdrawal-(?:osko payment|online)\s*\d*\s*/i, '').replace(/^deposit-(?:osko payment|online)\s*\d*\s*/i, 'From ')
+  s = s.replace(/\s*value date:?\s*\d{1,2}\/\d{1,2}\/\d{2,4}/i, '')
+  s = s.replace(/\s+(?:xx|x{4}|\*{4})\d{4}\b/gi, '').replace(/\s+card \d{4}\b/gi, '')
+  s = s.replace(/\s+(?:AU|AUS)$/, '')
   s = s.replace(/^Kanagasabapathy Cr Ref.*/i, 'Transfer from family')
   s = s.replace(/^The Trustee for KAHLOON ENTERPRISES TRUST$/i, 'Car rent · Kahloon')
   s = s.replace(/^Superior Rental.*/i, 'Car rental · Superior Rental')
-  return s.replace(/\s{2,}/g, ' ').trim()
+  s = s.replace(/\s{2,}/g, ' ').trim()
+  // ALL CAPS descriptions (NAB, Westpac, ANZ) read better in title case.
+  if (s.length > 3 && raw === raw.toUpperCase() && /[A-Z]{3}/.test(raw)) {
+    s = s.toLowerCase().replace(/\b([a-z])/g, (c) => c.toUpperCase()).replace(/\b(Pty|Ltd)\b/g, (w) => w)
+  }
+  return s
 }
 
 // Key used to remember a category for a merchant (FT-30): drops shop locations and numbers.
@@ -119,9 +63,10 @@ export function categorise(raw, cents, names, learned = {}) {
   if (cents > 0) {
     let category = INCOME_CATEGORY
     if (/^Kanagasabapathy Cr Ref/i.test(raw)) category = FAMILY_CATEGORY
-    else if (/wages|salary|payroll|uber b\.?v|didi mobility|western union|\bato\b|centrelink/i.test(raw)) category = INCOME_CATEGORY
-    else if (/^Fast Transfer from|^Transfer from/i.test(raw)) category = PAID_BACK // friends paying you back
-    else if (!/^Direct Credit|^Deposit/i.test(raw)) category = PAID_BACK // refund from a shop
+    else if (/wages|salary|payroll|\bpay\b|uber b\.?v|didi mobility|western union|\bato\b|centrelink|interest|dividend/i.test(raw)) category = INCOME_CATEGORY
+    else if (/refund|reversal|cashback/i.test(raw)) category = PAID_BACK
+    else if (/^Fast Transfer from|^Transfer from|osko|payid|internet transfer|inter-bank credit|^deposit-/i.test(raw)) category = PAID_BACK // friends paying you back
+    else if (guessCategory(raw)) category = PAID_BACK // money back from a shop you spend at
     return { category, clean, key, learned: false }
   }
 
