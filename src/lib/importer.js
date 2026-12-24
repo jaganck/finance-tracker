@@ -54,14 +54,14 @@ export async function buildPreview(uid, rows, names, rules) {
 }
 
 // Writes the ticked lines (450 per batch, Firestore allows 500).
-export async function importRows(uid, rows) {
+export async function importRows(uid, rows, source = 'bank') {
   const chosen = rows.filter((r) => r.include)
   for (let i = 0; i < chosen.length; i += 450) {
     const batch = writeBatch(db)
     for (const r of chosen.slice(i, i + 450)) {
       batch.set(doc(txCol(uid)), {
         type: r.type, amountCents: r.amountCents, category: r.category, note: r.clean,
-        date: r.date, importKey: r.importKey, merchantKey: r.key, source: 'commbank',
+        date: r.date, importKey: r.importKey, merchantKey: r.key, source,
         createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
       })
     }

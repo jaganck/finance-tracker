@@ -25,6 +25,7 @@ export function useSettings(uid) {
         basePay: { ...DEFAULT_SETTINGS.basePay, ...(d?.basePay || {}) },
         v2: d ? Boolean(d.v2) : true, // brand new users already get the full list
         balance: d?.balance || null, // { cents, date } from the last import or set by hand (FT-36)
+        importLayouts: d?.importLayouts || [], // [{ sig, date, amount, ... }] picked by hand (FT-38)
       })
       setLoaded(true)
     }, () => setLoaded(true))
@@ -66,4 +67,12 @@ export async function saveBalanceIfNewer(uid, current, latest) {
   if (current && current.date > latest.date) return false
   await saveSettings(uid, { balance: { cents: latest.cents, date: latest.date } })
   return true
+}
+
+// Column layouts picked by hand on the import screen, keyed by the file's header row (FT-38).
+// Stored as a list because a header-less file has an empty signature, which can't be a field name.
+export const layoutsMap = (list) => Object.fromEntries((list || []).map(({ sig, ...l }) => [sig, l]))
+export function saveLayout(uid, list, sig, layout) {
+  const next = [...(list || []).filter((l) => l.sig !== sig), { sig, ...layout }].slice(-20)
+  return saveSettings(uid, { importLayouts: next })
 }

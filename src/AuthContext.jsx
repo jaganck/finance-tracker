@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import {
   onAuthStateChanged,
   signInWithPopup,
+  signInAnonymously,
   signInWithRedirect,
   signOut,
 } from 'firebase/auth'
@@ -50,7 +51,10 @@ export function AuthProvider({ children }) {
     }
   }
 
-  const value = { user, loading, error, signIn, signOut: () => signOut(auth) }
+  // Screen tests only: sign in without Google against the emulator (FT-34).
+  const testSignIn = () => signInAnonymously(auth).catch((e) => setError('Test sign in failed: ' + e.code))
+
+  const value = { user, loading, error, signIn, testSignIn, signOut: () => signOut(auth) }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

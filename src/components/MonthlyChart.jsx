@@ -1,4 +1,5 @@
 import { fmtCents } from '../lib/format'
+import { Empty } from './States'
 
 const short = (m) => {
   const [y, mo] = m.split('-').map(Number)
@@ -9,11 +10,11 @@ const short = (m) => {
 export default function MonthlyChart({ months, selected }) {
   const max = Math.max(1, ...months.flatMap((m) => [m.income, m.spent]))
   const any = months.some((m) => m.income || m.spent)
-  if (!any) return <p className="empty">No data for these months yet.</p>
+  if (!any) return <Empty icon="chart" title="Nothing to compare yet" text="Once a month has income or spending, it shows up here." />
 
   return (
     <div>
-      <div className="mkey"><span><i className="k-in" />Income</span><span><i className="k-out" />Spent</span></div>
+      <div className="key2"><span><i className="k-in" />Income</span><span><i className="k-out" />Spent</span></div>
       <div className="mchart" role="img" aria-label="Income and spending by month">
         {months.map((m) => (
           <div key={m.month} className={'mcol' + (m.month === selected ? ' sel' : '')}>

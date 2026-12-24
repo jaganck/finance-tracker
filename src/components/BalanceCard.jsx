@@ -1,32 +1,44 @@
+import useWidth from './useWidth'
 import { dayLabel, fmtCents } from '../lib/format'
 
-// Real bank balance from the last import, plus anything logged since (FT-36).
-export default function BalanceCard({ balance, after, onUpdate }) {
+// Bank balance with its trend through the month (FT-36, FT-37).
+export default function BalanceCard({ balance, after, series, onUpdate }) {
+  const [ref, W] = useWidth()
   if (!balance) {
     return (
-      <div className="balance empty-bal">
-        <span>Bank balance</span>
-        <button className="link" onClick={onUpdate}>Set up</button>
+      <div className="card">
+        <div className="card-h"><span className="small">Bank balance</span><button className="link" onClick={onUpdate}>Set up</button></div>
+        <p className="small" style={{ marginTop: 4 }}>Import a bank file or set your balance in Settings to see it here.</p>
       </div>
     )
   }
-  const moved = after.filter((t) => t.type !== 'save').reduce((s, t) => s + (t.type === 'in' ? t.amountCents : -t.amountCents), 0)
-  const n = after.filter((t) => t.type !== 'save').length
+  const since = after.filter((t) => t.type !== 'save')
+  const moved = since.reduce((s, t) => s + (t.type === 'in' ? t.amountCents : -t.amountCents), 0)
+  const H = 56
+  let path = '', area = ''
+  if (W && series.length > 1) {
+    const min = Math.min(...series), max = Math.max(...series), span = max - min
+    // A flat month draws a level line through the middle rather than along the bottom edge.
+    const pts = series.map((v, i) => [(i / (series.length - 1)) * W, span ? 8 + (H - 16) * (1 - (v - min) / span) : H / 2])
+    path = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('')
+    area = `${path}L${W},${H}L0,${H}Z`
+  }
   return (
-    <div className="balance">
-      <div>
-        <span>Bank balance</span>
-        <b>{fmtCents(balance.cents)}</b>
-        <small>as of {dayLabel(balance.date)}</small>
+    <div className="card balance">
+      <div className="card-h">
+        <span className="small">Bank balance</span>
+        <button className="link" onClick={onUpdate} style={{ fontWeight: 500, color: 'var(--muted)' }}>as of {dayLabel(balance.date)}</button>
       </div>
-      {n > 0 && (
-        <div className="est">
-          <span>Estimated now</span>
-          <b>{fmtCents(balance.cents + moved)}</b>
-          <small>{n} logged since</small>
-        </div>
-      )}
-      <button className="link" onClick={onUpdate}>Update</button>
+      <div className="big num" data-testid="balance">{fmtCents(balance.cents)}</div>
+      {since.length > 0 && <p className="small" style={{ marginTop: 6 }}>Estimated now <b style={{ color: 'var(--ink)' }} className="num">{fmtCents(balance.cents + moved)}</b> · {since.length} logged since</p>}
+      <div ref={ref}>
+        {path
+          ? <svg className="spark" width={W + 40} height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+              <path d={area} fill="var(--green)" fillOpacity="0.1" />
+              <path d={path} fill="none" stroke="var(--green)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+            </svg>
+          : <div className="nospark" />}
+      </div>
     </div>
   )
 }

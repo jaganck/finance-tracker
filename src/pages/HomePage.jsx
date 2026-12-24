@@ -1,35 +1,27 @@
 import BalanceCard from '../components/BalanceCard'
-import CategoryChart from '../components/CategoryChart'
 import GoalsCard from '../components/GoalsCard'
-import SafeToSpend from '../components/SafeToSpend'
-import Summary from '../components/Summary'
+import HomeTiles from '../components/HomeTiles'
 import TransactionList from '../components/TransactionList'
-import UpcomingBills from '../components/UpcomingBills'
+import WhereItWent from '../components/WhereItWent'
+import { Empty, Skeleton } from '../components/States'
 
-export default function HomePage({ uid, balance, balanceAfter, onUpdateBalance, items, sums, safe, cats, upcoming, goals, isCurrent, loading, notify, onEdit, onSeeAll, onPick, onInsights, onManageBills }) {
+export default function HomePage(p) {
+  const { uid, items, loading, goals, notify, onEdit, onSeeAll, onAdd } = p
   return (
-    <>
-      <BalanceCard balance={balance} after={balanceAfter} onUpdate={onUpdateBalance} />
-      <SafeToSpend safe={safe} isCurrent={isCurrent} />
-      <Summary {...sums} />
-      {isCurrent && <UpcomingBills upcoming={upcoming} onManage={onManageBills} />}
-      <div className="card">
-        <div className="card-head">
-          <h2>Where it went</h2>
-          <button className="link" onClick={onInsights}>All charts</button>
-        </div>
-        <CategoryChart data={cats} onPick={onPick} limit={5} />
-      </div>
+    <div className="stack">
+      <BalanceCard balance={p.balance} after={p.balanceAfter} series={p.series} onUpdate={p.onUpdateBalance} />
+      <HomeTiles safe={p.safe} upcoming={p.upcoming} sums={p.sums} isCurrent={p.isCurrent} daysLeft={p.daysLeft} onBills={p.onManageBills} />
+      {loading ? <Skeleton lines={4} /> : <WhereItWent data={p.cats} onPick={p.onPick} onInsights={p.onInsights} />}
       <GoalsCard uid={uid} goals={goals} notify={notify} />
-      <div className="card">
-        <div className="card-head">
+      <div className="card tight">
+        <div className="card-h" style={{ paddingTop: 10 }}>
           <h2>Latest</h2>
           {items.length > 5 && <button className="link" onClick={onSeeAll}>See all {items.length}</button>}
         </div>
-        {loading
-          ? <p className="empty">Loading…</p>
-          : <TransactionList items={items.slice(0, 5)} onEdit={onEdit} emptyText="Nothing logged this month. Tap + to add your first one." />}
+        {loading ? <div style={{ padding: '8px 0 16px' }}><Skeleton lines={3} /></div>
+          : items.length ? <TransactionList items={items.slice(0, 5)} onEdit={onEdit} grouped={false} />
+          : <Empty icon="plus" title="Nothing logged yet" text="Add what you spend or earn, or import a bank file in Settings." action="Add one" onAction={onAdd} />}
       </div>
-    </>
+    </div>
   )
 }
